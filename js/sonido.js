@@ -2,12 +2,20 @@
 
 /* Escapes de la tienda. giro = vueltas del ciclo por segundo (ralentí, a tope); golpes = cuándo explota
    cada cilindro dentro del ciclo; tonos = resonancias del tubo; seco = lo que dura cada explosión;
-   petardos = si pega un petardazo al coger gasolina. */
+   petardos = si pega un petardazo al cambiar de marcha. */
 const ESCAPES = {
   serie: { giro: [13, 44], golpes: [0, 0.5], tonos: [[88, 1], [210, 0.55], [430, 0.22]], seco: 0.016, aire: 0.25, brillo: 1500, vol: 0.2, petardos: true },
   deportivo: { giro: [16, 58], golpes: [0, 0.25, 0.5, 0.75], tonos: [[150, 0.9], [390, 0.7], [860, 0.4]], seco: 0.009, aire: 0.3, brillo: 3800, vol: 0.18, petardos: true },
   custom: { giro: [7, 23], golpes: [0, 0.4375], tonos: [[62, 1], [128, 0.8], [290, 0.35]], seco: 0.03, aire: 0.35, brillo: 1300, vol: 0.26, petardos: true },
   dostiempos: { giro: [26, 105], golpes: [0, 0.5], tonos: [[310, 0.8], [720, 0.7], [1350, 0.35]], seco: 0.006, aire: 0.45, brillo: 4200, vol: 0.15, petardos: true },
+  lata: { giro: [10, 36], golpes: [0, 0.55], tonos: [[330, 0.6], [910, 0.6], [1730, 0.35]], seco: 0.012, aire: 0.5, brillo: 3400, vol: 0.16, petardos: true },
+  tuberia: { giro: [12, 40], golpes: [0, 0.5], tonos: [[140, 1], [280, 0.6], [560, 0.35]], seco: 0.026, aire: 0.2, brillo: 1900, vol: 0.19, petardos: true },
+  cinta: { giro: [11, 38], golpes: [0, 0.42, 0.55], tonos: [[78, 0.9], [190, 0.6]], seco: 0.018, aire: 1.2, brillo: 2600, vol: 0.18, petardos: true },
+  trompeta: { giro: [18, 62], golpes: [0], puros: [[4, 0.3], [8, 0.3], [12, 0.25], [16, 0.15]], tonos: [[233, 0.5], [466, 0.4]], seco: 0.02, aire: 0.1, brillo: 3000, vol: 0.13, petardos: true },
+  tractor: { giro: [4.5, 13], golpes: [0], tonos: [[52, 1], [104, 0.8], [230, 0.5]], seco: 0.034, aire: 0.5, brillo: 1100, vol: 0.27, petardos: true },
+  cohete: { giro: [34, 130], golpes: [0, 0.33, 0.66], tonos: [[95, 0.35], [520, 0.25]], seco: 0.02, aire: 1.1, brillo: 5200, vol: 0.17, petardos: true },
+  dragon: { giro: [8, 30], golpes: [0, 0.22, 0.5, 0.78], tonos: [[48, 1], [96, 0.9], [173, 0.6], [345, 0.25]], seco: 0.04, aire: 0.7, brillo: 1700, vol: 0.25, petardos: true },
+  estela: { giro: [22, 88], golpes: [], puros: [[4, 0.5], [5, 0.4], [6, 0.4], [8, 0.3], [12, 0.15]], tonos: [], seco: 0.01, aire: 0.05, brillo: 4200, vol: 0.12, petardos: true },
   electrico: { giro: [30, 120], golpes: [], puros: [[4, 0.5], [8, 0.35], [11, 0.2]], tonos: [], seco: 0.01, aire: 0.05, brillo: 3500, vol: 0.1, petardos: false }
 };
 function bucleMotor(E, sr) {
@@ -98,9 +106,18 @@ const Sonido = (() => {
   }
 
   const efectos = {
+    llave(t, n) { nota(520 + n * 70, t, 0.06, { onda: 'square', vol: 0.1 }); golpeRuido(t, 0.06, 0.3 + n * 0.04, 2600); nota(1500 + n * 120, t + 0.03, 0.09, { onda: 'triangle', vol: 0.09 }); },
+    abre(t, n) { // cuanto más raro, más fanfarria
+      golpeRuido(t, 0.35, 0.6, 2200); nota(110, t, 0.35, { onda: 'triangle', vol: 0.4, hasta: 45 });
+      [[67, 72], [72, 76, 79], [72, 76, 79, 84, 88], [60, 67, 72, 76, 79, 84, 88, 91, 96]][n].forEach((k, i) => nota(hz(k), t + 0.12 + i * 0.075, 0.3, { vol: 0.15 }));
+      if (n === 3) for (const k of [72, 76, 79, 84]) nota(hz(k), t + 0.85, 1.3, { vol: 0.11 });
+    },
     petardo(t) { golpeRuido(t, 0.16, 0.55, 1500); nota(120, t, 0.14, { onda: 'triangle', vol: 0.4, hasta: 38 }); golpeRuido(t + 0.11, 0.08, 0.28, 2200); },
     pasa(t) { golpeRuido(t, 0.32, 0.16, 900); nota(210, t, 0.3, { onda: 'sawtooth', vol: 0.035, hasta: 120 }); },
     explosion(t) { golpeRuido(t, 0.9, 0.9, 900); golpeRuido(t, 0.25, 0.7, 4000); nota(120, t, 0.7, { onda: 'sawtooth', vol: 0.4, hasta: 28 }); },
+    sirena(t) { for (let i = 0; i < 6; i++) nota(i % 2 ? 480 : 640, t + i * 0.32, 0.3, { onda: 'triangle', vol: 0.05 + 0.05 * Math.sin(Math.PI * i / 5) }); },
+    foto(t) { golpeRuido(t, 0.05, 0.5, 6000); golpeRuido(t + 0.09, 0.07, 0.4, 3500); nota(1900, t + 0.18, 0.5, { onda: 'triangle', vol: 0.05, hasta: 3200 }); },
+    heli(t) { for (let i = 0; i < 90; i++) golpeRuido(t + i * 0.085, 0.07, 0.14 * Math.sin(Math.PI * (i + 1) / 92), 420); },
     claxon(t) { for (const d of [0, 0.2]) { nota(392, t + d, 0.15, { vol: 0.12 }); nota(494, t + d, 0.15, { vol: 0.12 }); } },
     pelos(t) { nota(500, t, 0.18, { onda: 'triangle', vol: 0.25, hasta: 1500 }); },
     moneda(t, n) { const f = hz(83 + Math.min(n || 0, 9)); nota(f, t, 0.07, { vol: 0.13 }); nota(f * 1.335, t + 0.06, 0.2, { vol: 0.13 }); },
