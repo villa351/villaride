@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <title>Villa Ride: el videojuego</title>
-<meta name="claude:search" content="Videojuego arcade en pixel art. Llevas una moto vista desde atrás por una carretera de montaña de cuatro carriles, esquivas tráfico de frente y en tu sentido, obras y animales, y coges monedas para comprar cascos, colores, escapes y paisajes (de noche, nevada). Se juega con flechas o con el dedo. Parecido a los juegos de carretera de los 80.">
+<meta name="description" content="Lleva tu moto lo más lejos que puedas por las Lagunas de Ruidera: esquiva tráfico, obras y animales, mejora la moto y entra en el ranking.">
+<meta property="og:title" content="Villa Ride: el videojuego">
+<meta property="og:description" content="Lleva tu moto lo más lejos que puedas por las Lagunas de Ruidera: esquiva tráfico, obras y animales, mejora la moto y entra en el ranking.">
+<meta property="og:type" content="website">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; overscroll-behavior: none; }
-  canvas { display: block; outline: none; image-rendering: pixelated; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas { position: fixed; left: 0; top: 0; display: block; outline: none; image-rendering: pixelated; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 </style>
 </head>
 <body>
 <canvas id="juego" tabindex="0" aria-label="Juego de moto Villa Ride. Flechas izquierda y derecha para cambiar de carril, P para pausar, M para el sonido."></canvas>
-<script src="js/pixel.js"></script>
-<script src="js/sprites.js"></script>
-<script src="js/sonido.js"></script>
-<script src="js/servidor.js"></script>
-<script src="js/ranking.js"></script>
-<script src="niveles/prueba.js"></script>
-<script src="js/motor.js"></script>
+<script>
+  // Cada carga pide los archivos frescos, para que nunca se quede una versión antigua guardada en el navegador
+  for (const f of ['js/pixel', 'js/sprites', 'js/vehiculos', 'js/sonido', 'js/servidor', 'niveles/inicio', 'niveles/ruidera', 'niveles/mapas', 'js/ranking', 'js/partidas', 'js/progreso', 'js/legendario', 'js/motor']) document.write('<script src="' + f + '.js' + (location.protocol === 'file:' ? '' : '?v=' + Date.now()) + '"><\/script>');
+</script>
 </body>
 </html>
