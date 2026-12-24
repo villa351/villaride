@@ -37,12 +37,11 @@ const NIVEL = {
      dura = metros, más o menos; ritmo = multiplica el tiempo entre filas; un, dos y mezcla cambian los del tramo */
   primerSuceso: [650, 1150],
   cadaSuceso: [450, 1100],   // metros desde que acaba uno hasta que empieza el siguiente
-  sucesos: [
+  sucesos: [ // de noche no: Juan no quiere que se haga nunca de noche
     { n: 'LLUVIA DE MONEDAS', dura: 230, ritmo: 1, monedas: true },
     { n: 'CRUCE DE ANIMALES', dura: 320, ritmo: 1.1, un: 0, dos: 0.6, mezcla: { animal: 9, arbol: 2, parado: 0.6 } },
     { n: 'NIEBLA', dura: 450, ritmo: 1.2, un: 0, niebla: true },
     { n: 'CARAVANA DE CAMIONES', dura: 350, ritmo: 1.05, un: 0.05, dos: 0.85, mezcla: { camion: 1 } },
-    { n: 'SE VA LA LUZ', dura: 500, ritmo: 1, paisaje: 'noche' },
     { n: 'VUELTA CICLISTA', dura: 280, ritmo: 1, un: 0, dos: 0.6, mezcla: { ciclista: 8, vehiculo: 2 } },
     { n: 'ATASCO', dura: 300, ritmo: 1.15, un: 0.05, dos: 0.9, mezcla: { vehiculo: 8, camion: 2 } },
     { n: 'TEMPORAL', dura: 300, ritmo: 1.1, un: 0, dos: 0.6, mezcla: { arbol: 9, parado: 2, vehiculo: 3 } }
