@@ -23,9 +23,11 @@ function ruido(n) {
 
 /* Pincel: rectángulos, óvalos y polígonos con bordes de píxel limpios. */
 class Pincel {
-  constructor(ctx) { this.c = ctx; }
+  constructor(ctx) { this.c = ctx; this.f = 1; } // f: partes en que se divide cada punto (1 = puntos enteros)
   r(color, x, y, w, h) {
     this.c.fillStyle = color;
+    const f = this.f;
+    if (f > 1) { this.c.fillRect(Math.round(x * f) / f, Math.round(y * f) / f, Math.round(w * f) / f, Math.round(h * f) / f); return this; }
     this.c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
     return this;
   }

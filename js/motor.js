@@ -6,6 +6,7 @@ const lienzo = document.getElementById('juego'), ctx = lienzo.getContext('2d'), 
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const nv = NIVEL;
 let W, H, ESC, DPR, horizonte, suelo;
+let FINO = 1; // el lienzo tiene FINO x FINO puntos reales por cada punto del juego: así lo que está lejos se ve definido
 
 /* Tamaño del juego: en vertical caben al menos 194 x 300 puntos y tumbado, 390 x 232. Todas las pantallas están hechas para eso */
 let medida = '';
@@ -18,9 +19,10 @@ function ajustar() {
   const q = k >= 4 ? Math.floor(k) : Math.floor(k * 2) / 2;
   ESC = q < k * 0.9 ? k : q;
   W = Math.ceil(vw / ESC); H = Math.ceil(vh / ESC);
-  lienzo.width = W; lienzo.height = H;
+  const e = Math.floor(ESC + 0.01); FINO = e <= 5 ? Math.max(1, e) : Math.ceil(e / 2);
+  lienzo.width = W * FINO; lienzo.height = H * FINO;
   lienzo.style.width = W * ESC / DPR + 'px'; lienzo.style.height = H * ESC / DPR + 'px';
-  ctx.imageSmoothingEnabled = false;
+  ctx.setTransform(FINO, 0, 0, FINO, 0, 0); ctx.imageSmoothingEnabled = false;
   horizonte = Math.round(H * (H > W ? 0.36 : 0.42)); suelo = H - Math.min(34, Math.round(H * 0.09));
 }
 addEventListener('resize', ajustar);
@@ -105,6 +107,34 @@ function pintarCielo(m, P) {
     ctx.drawImage(P.fondo, x, h - 130);
   }
 }
+/* Copias reducidas de cada dibujo, con el color medio y el borde limpio. Al encoger el original a lo bruto se perdían
+   filas enteras (el contorno, las ruedas, los faros) y de lejos quedaba una mancha */
+const REDUCIDAS = [0.25, 0.375, 0.5, 0.75], reducidas = new WeakMap();
+function reducir(s, k) {
+  const w = Math.max(1, Math.round(s.width * k)), h = Math.max(1, Math.round(s.height * k)), c = nuevoLienzo(w, h), x = c.getContext('2d');
+  const d = s.getContext('2d').getImageData(0, 0, s.width, s.height).data, im = x.createImageData(w, h), kx = s.width / w, ky = s.height / h;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    let R = 0, G = 0, B = 0, A = 0, T = 0;
+    for (let b = Math.floor(j * ky); b < (j + 1) * ky; b++) for (let a = Math.floor(i * kx); a < (i + 1) * kx; a++) {
+      if (a >= s.width || b >= s.height) continue;
+      const g = (Math.min(a + 1, (i + 1) * kx) - Math.max(a, i * kx)) * (Math.min(b + 1, (j + 1) * ky) - Math.max(b, j * ky)), n = (b * s.width + a) * 4, v = g * d[n + 3];
+      R += d[n] * v; G += d[n + 1] * v; B += d[n + 2] * v; A += v; T += g;
+    }
+    const n = (j * w + i) * 4;
+    if (A / T > 100) { im.data[n] = R / A; im.data[n + 1] = G / A; im.data[n + 2] = B / A; im.data[n + 3] = 255; }
+  }
+  x.putImageData(im, 0, 0);
+  return c;
+}
+/* El dibujo que toca según lo grande que se vaya a ver (k: puntos reales por punto del dibujo) */
+function nitido(s, k) {
+  const i = REDUCIDAS.findIndex(q => k <= q);
+  if (i < 0) return s;
+  let l = reducidas.get(s);
+  if (!l) reducidas.set(s, l = []);
+  return l[i] || (l[i] = reducir(s, REDUCIDAS[i]));
+}
+
 function proyectar(m, u, z) {
   const p = perspectiva(z);
   return { p, x: W / 2 + curva(m.pos) * z * z / 2 * p + (u * MEDIA - m.camara) * p, y: m.hor + (suelo - m.hor) * p };
@@ -126,13 +156,13 @@ function orilla(mundo, lado) {
   return aparta + 1.42 + 0.1 * Math.sin(mundo / 11) + 0.07 * Math.sin(mundo / 4.3) + 0.28 / Math.max(0.04, punta) - 0.28;
 }
 const hayAgua = (z, lado) => [-32, -16, 0, 18].some(d => orilla(z + d, lado)); // para no poner una escena del arcén dentro de una laguna
-function pintarAgua(C, mundo, cx, r, p, y, z) {
+function pintarAgua(C, mundo, cx, r, p, y, z, g = 1) {
   for (const d of [-1, 1]) {
     const o = orilla(mundo, d);
     if (!o) continue;
     const x = cx + d * o * r, ancho = d < 0 ? x : W - x;
     if (ancho <= 0) continue;
-    const tira = (c, a, b) => { const i = d < 0 ? Math.max(0, x - b) : x + a, f = d < 0 ? x - a : Math.min(W, x + b); if (f > i) pin.r(c, i, y, f - i, 1); }; // de a a b píxeles agua adentro
+    const tira = (c, a, b) => { const i = d < 0 ? Math.max(0, x - b) : x + a, f = d < 0 ? x - a : Math.min(W, x + b); if (f > i) pin.r(c, i, y, f - i, g); }; // de a a b píxeles agua adentro
     tira(C.orilla, -5 * p, 3 * p); tira(C.agua[0], 3 * p, 14 * p); tira(C.agua[1], 14 * p, 44 * p); tira(C.agua[z > 60 ? 1 : 2], 44 * p, 9999);
     // Brillos que se mueven y espuma en el borde
     const f = Math.floor(mundo / 1.6), v = quieto ? 0 : Math.sin(tiempo * 1.6 + f) * 6;
@@ -151,31 +181,35 @@ function pintarMundo(m) {
   const parados = m.objetos.filter(o => o.tipo === 'escena' && o.lado < 9);
   const charcos = m.objetos.filter(o => o.s === 'aceite' && o.z - m.pos > -9 && o.z - m.pos < 130);
 
-  for (let y = hor; y < H; y++) {
-    const p = Math.max(0.03, (y - hor + 0.5) / (suelo - hor)), z = CERCA / p - CERCA, mundo = m.pos + z;
-    const cx = W / 2 + c * z * z / 2 * p - m.camara * p, r = MEDIA * p, x0 = Math.round(cx - r), x1 = Math.round(cx + r);
-    const b = z > LEJOS ? 0 : Math.floor(mundo / 9) & 1, borde = Math.max(1, Math.round(4 * p));
+  // La parte lejana de la carretera se pinta con filas más finas
+  const finas = hor + Math.round((suelo - hor) * 0.36);
+  for (let y = hor, g1 = 1; y < H; y += g1) {
+    pin.f = y < finas ? FINO : 1; g1 = 1 / pin.f;
+    const p = Math.max(0.03, (y - hor + g1 / 2) / (suelo - hor)), z = CERCA / p - CERCA, mundo = m.pos + z;
+    const cx = W / 2 + c * z * z / 2 * p - m.camara * p, r = MEDIA * p, x0 = Math.round((cx - r) * pin.f) / pin.f, x1 = Math.round((cx + r) * pin.f) / pin.f;
+    const b = z > LEJOS ? 0 : Math.floor(mundo / 9) & 1, borde = Math.max(pin.f > 1 ? 0.6 : 1, Math.round(4 * p * pin.f) / pin.f);
     let hierba = C.hierba[b], asfalto = C.asfalto[b];
     if (C.farolas) {
       const d = Math.abs(((mundo % PASO_FAROLA) + PASO_FAROLA) % PASO_FAROLA - PASO_FAROLA / 2) / (PASO_FAROLA / 2); // 1 junto a la farola
       const l = Math.round(d * d * (NIVELES_LUZ - 1) * (z > 120 ? 0.6 : 1));
       asfalto = C.asfaltoLuz[b][l]; hierba = C.hierbaLuz[b][Math.max(0, l - 2)];
     }
-    pin.r(hierba, 0, y, W, 1);
-    if (C.agua) pintarAgua(C, mundo, cx, r, p, y, z);
-    if ((y - hor + 0.5) / (suelo - hor) < 0.045) continue; // la carretera se pierde a lo lejos
-    pin.r(C.arcen, x0 - 8 * p, y, 2 * r + 16 * p, 1).r(asfalto, x0, y, x1 - x0, 1);
+    pin.r(hierba, 0, y, W, g1);
+    if (C.agua) pintarAgua(C, mundo, cx, r, p, y, z, g1);
+    if ((y - hor + g1 / 2) / (suelo - hor) < 0.045) continue; // la carretera se pierde a lo lejos
+    pin.r(C.arcen, x0 - 8 * p, y, 2 * r + 16 * p, g1).r(asfalto, x0, y, x1 - x0, g1);
     if (C.farolas && z > 2 && z < haz) { // haz del faro de la moto
       const w = (16 + z * 1.1) * p, xm = cx + m.u * MEDIA * p;
-      pin.r(`rgba(255,240,190,${(0.26 + 0.05 * nivelDe('faros')) * (1 - z / haz)})`, xm - w, y, w * 2, 1);
+      pin.r(`rgba(255,240,190,${(0.26 + 0.05 * nivelDe('faros')) * (1 - z / haz)})`, xm - w, y, w * 2, g1);
     }
-    if (p > 0.06) pin.r(C.linea, x0 + borde, y, borde, 1).r(C.linea, x1 - 2 * borde, y, borde, 1);
+    if (p > 0.06) pin.r(C.linea, x0 + borde, y, borde, g1).r(C.linea, x1 - 2 * borde, y, borde, g1);
     // Doble línea central: a la izquierda vienen, a la derecha van
-    const g = Math.max(1, Math.round(2.2 * p));
-    pin.r(C.centro, cx - g * 1.5, y, g, 1); if (p > 0.12) pin.r(C.centro, cx + g * 0.8, y, g, 1);
-    if (z < LEJOS && (((mundo % 12) + 12) % 12) < 5) for (let k = 1; k < N; k++) if (k !== N / 2) pin.r(C.linea, x0 + 2 * r * k / N - 1.2 * p, y, Math.max(1, 2.4 * p), 1);
-    for (const o of charcos) pintarCharco(o, mundo, cx + lateral(o.carril) * r, y, p, C);
+    const g = Math.max(pin.f > 1 ? 0.6 : 1, Math.round(2.2 * p * pin.f) / pin.f);
+    pin.r(C.centro, cx - g * 1.5, y, g, g1); if (p > 0.12) pin.r(C.centro, cx + g * 0.8, y, g, g1);
+    if (z < LEJOS && (((mundo % 12) + 12) % 12) < 5) for (let k = 1; k < N; k++) if (k !== N / 2) pin.r(C.linea, x0 + 2 * r * k / N - 1.2 * p, y, Math.max(pin.f > 1 ? 0.6 : 1, 2.4 * p), g1);
+    for (const o of charcos) pintarCharco(o, mundo, cx + lateral(o.carril) * r, y, p, C, g1);
   }
+  pin.f = 1;
 
   // Todo lo que está de pie, de lejos a cerca
   const cosas = [{ z: m.avance, moto: true }];
@@ -204,10 +238,10 @@ function pintarMundo(m) {
     if (q0.z < -11 || q0.z > VISTA) continue;
     if (q0.moto) { if (!m.sinMoto) pintarMoto(m, C); continue; }
     const { o } = q0, q = proyectar(m, q0.u, q0.z), brilla = o && (o.tipo === 'moneda' || o.tipo === 'ayuda'), s = brilla ? q0.s : tenir(q0.s, C);
-    const w = Math.max(1, Math.round(s.width * q.p)), h = Math.max(1, Math.round(s.height * q.p)), x = Math.round(q.x - w / 2), y = Math.round(q.y - h - (q0.alto || 0) * q.p);
+    const en = v => Math.round(v * FINO) / FINO, w = Math.max(1, en(s.width * q.p)), h = Math.max(1, en(s.height * q.p)), x = en(q.x - w / 2), y = en(q.y - h - (q0.alto || 0) * q.p);
     if (q.x + w < 0 || q.x - w > W) continue;
     if (q0.sombra && q.p > 0.12) pin.o('rgba(10,8,14,.4)', q.x, q.y, w * 0.48, Math.max(1, (o.tipo === 'obstaculo' ? 4 : 2.5) * q.p));
-    ctx.drawImage(s, x, y, w, h);
+    ctx.drawImage(nitido(s, q.p * FINO), x, y, w, h);
     if (q0.farola && q.p > 0.1) pintarLuzFarola(q, q0.farola);
     if (o && o.f && !(o.v && (o.v.grito || o.v.vuela))) pintarLuces(o, C, q, x, y, w, h, q0.z);
     if (o && o.luces) for (const [a, b, c, fase] of o.luces) if (Math.floor(tiempo * 5) % 2 === fase) {
@@ -231,21 +265,21 @@ function pintarNiebla(m) {
 
 /* Mancha de aceite: va pintada en el suelo, línea a línea, con el borde irregular y brillo de arcoíris */
 const LARGO_CHARCO = 2.7;
-function pintarCharco(o, mundo, x, y, p, C) {
+function pintarCharco(o, mundo, x, y, p, C, g = 1) {
   const t = (mundo - o.z) / LARGO_CHARCO; // de -1 a 1
   if (Math.abs(t) > 1.45) return;
   const s = o.z, banda = (k, dx) => { // media anchura de la mancha a escala k
     const q = t / k; if (Math.abs(q) >= 1) return 0;
     return Math.sqrt(1 - q * q) * (20 + 3 * Math.sin(q * 5 + s + dx) + 2 * Math.sin(q * 11 + s * 2 + dx)) * k * p;
   };
-  const tira = (c, k, dx = 0) => { const a = banda(k, 0), b = banda(k, 2); if (a > 0.4) pin.r(c, x + dx * p - a, y, a + b, 1); };
+  const tira = (c, k, dx = 0) => { const a = banda(k, 0), b = banda(k, 2); if (a > 0.4) pin.r(c, x + dx * p - a, y, a + b, g); };
   tira('#17161c', 1.12); tira('#08070b', 1);
   if (p > 0.14) {
     tira('#3a2147', 0.8, -2); tira('#1f4a63', 0.7, -2); tira('#2b6a58', 0.6, -2); tira('#6a5a26', 0.51, -2); tira('#0b0a0f', 0.43, -1);
-    if (t > 0.42 && t < 0.62) pin.r('#c9dbe8', x - 9 * p, y, 9 * p, 1);
-    if (t > 0.3 && t < 0.42) pin.r('#7f97aa', x - 11 * p, y, 5 * p, 1);
+    if (t > 0.42 && t < 0.62) pin.r('#c9dbe8', x - 9 * p, y, 9 * p, g);
+    if (t > 0.3 && t < 0.42) pin.r('#7f97aa', x - 11 * p, y, 5 * p, g);
     // gotas sueltas alrededor
-    for (const [gx, gt, r] of [[25, -0.6, 2.6], [-26, 0.35, 2], [17, 1.25, 2.4], [-14, -1.28, 2.6]]) { const d = 1 - ((t - gt) / 0.17) ** 2; if (d > 0) pin.r('#08070b', x + (gx - r * Math.sqrt(d)) * p, y, 2 * r * Math.sqrt(d) * p, 1); }
+    for (const [gx, gt, r] of [[25, -0.6, 2.6], [-26, 0.35, 2], [17, 1.25, 2.4], [-14, -1.28, 2.6]]) { const d = 1 - ((t - gt) / 0.17) ** 2; if (d > 0) pin.r('#08070b', x + (gx - r * Math.sqrt(d)) * p, y, 2 * r * Math.sqrt(d) * p, g); }
   }
 }
 function pintarLuzFarola(q, d) {
@@ -701,7 +735,7 @@ function alPasarPor(g, o) {
 /* Foto del radar: recorta tu moto de la pantalla y la enseña como una instantánea */
 function hacerFoto(g) {
   const c = nuevoLienzo(48, 70), x = Math.round(proyectar(g, g.u, 0).x);
-  c.getContext('2d').drawImage(lienzo, x - 24, suelo - 80, 48, 70, 0, 0, 48, 70);
+  c.getContext('2d').drawImage(lienzo, (x - 24) * FINO, (suelo - 80) * FINO, 48 * FINO, 70 * FINO, 0, 0, 48, 70);
   g.tomaFoto = false; g.foto = { c, t: 3, d: 3, kmh: Math.round(g.vel * 1.55) }; g.destello = 0.22; Sonido.toca('foto');
 }
 function pintarFoto(g) {

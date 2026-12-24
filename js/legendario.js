@@ -234,7 +234,7 @@ const pantallasCaja = {
     demo.sinMoto = true; pintarMundo(demo); demo.sinMoto = false; oscurecer();
     const c = caja, fuera = !c || c.t > SALE + 0.2, bajo = H > W, base = Math.round(bajo ? Math.min(H * 0.56, H - 118) : H - 78), tiene = CAJERO.length - faltan().length, lista = !c;
     if (c && c.t < ABRE && c.o.r === 'legendario' && c.t > 1.2 && !quieto) ctx.translate(Math.round((Math.random() - 0.5) * 4), 0);
-    pintarCaja(Math.round(W / 2), base); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    pintarCaja(Math.round(W / 2), base); ctx.setTransform(FINO, 0, 0, FINO, 0, 0);
     if (!fuera) { botones.push({ x: 0, y: 0, w: W, h: H, fn: () => { if (caja && caja.t < ABRE) caja.t = ABRE - 0.01; }, extra: true }); chipMonedas(); return; }
     if (lista) {
       titulo(CAJA().n, 60, 2);
