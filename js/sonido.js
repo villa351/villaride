@@ -44,7 +44,24 @@ const Sonido = (() => {
   let ac = null, salida, musicaG, reloj = null, tema = null, paso = 0, cuando = 0, mudo = false;
   try { mudo = localStorage.getItem('villaride-mudo') === '1'; } catch (e) {}
 
+  /* Al salir a otra aplicación, el iPhone corta el audio y a menudo lo deja mudo para siempre aunque diga que funciona.
+     Por eso, en pantallas táctiles, el primer toque al volver monta un audio nuevo. */
+  const tactil = navigator.maxTouchPoints > 0;
+  let viejo = false, parado = false, dormido = false;
+  function desmontar() {
+    const a = ac; ac = null; viejo = false; mot = null; bufRuido = null; cuando = 0;
+    for (const k in ESCAPES) ESCAPES[k].buf = null;
+    try { a.close().catch(() => {}); } catch (e) {}
+  }
+  function dormir() { if (dormido) return; dormido = true; if (ac) { viejo = tactil; ac.suspend().catch(() => {}); } }
+  function volver() { if (!dormido || document.hidden) return; dormido = false; if (ac && !parado) ac.resume().catch(() => {}); }
+  document.addEventListener('visibilitychange', () => (document.hidden ? dormir() : volver()));
+  addEventListener('pagehide', dormir); addEventListener('pageshow', volver);
+  // Despierta con cualquier toque o tecla, no solo con los botones
+  for (const e of ['touchend', 'click', 'keydown']) addEventListener(e, () => { if (ac && !parado && (viejo || ac.state !== 'running')) arrancar(); }, true);
+
   function arrancar() {
+    if (ac && viejo) desmontar();
     if (!ac) {
       const A = window.AudioContext || window.webkitAudioContext;
       if (!A) return;
@@ -54,7 +71,11 @@ const Sonido = (() => {
       salida.connect(lim); lim.connect(ac.destination);
       musicaG = ac.createGain(); musicaG.gain.value = 0.5; musicaG.connect(salida);
     }
-    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    if (ac.state !== 'running') { // 'suspended', o 'interrupted' en el iPhone
+      const a = ac;
+      a.resume().catch(() => {});
+      setTimeout(() => { if (a === ac && !parado && !dormido && a.state !== 'running') viejo = true; }, 700); // no despierta: el próximo toque monta otro
+    }
   }
   const hz = n => 440 * 2 ** ((n - 69) / 12);
 
@@ -162,7 +183,7 @@ const Sonido = (() => {
       if (reloj) clearInterval(reloj);
       reloj = t ? setInterval(programar, 50) : null;
     },
-    pausa(si) { if (ac) (si ? ac.suspend() : ac.resume()).catch(() => {}); },
+    pausa(si) { parado = si; if (!si && ac && viejo) arrancar(); if (ac) (si ? ac.suspend() : ac.resume()).catch(() => {}); },
     get mudo() { return mudo; },
     alternar() {
       mudo = !mudo;
